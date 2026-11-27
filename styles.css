@@ -131,6 +131,10 @@
         border-radius: 10px;
     }
 
+    .controls-panel > * {
+        flex-shrink: 0;
+    }
+
     .weather-location-strip {
         min-height: 22px;
         padding: 2px 3px;
@@ -4925,8 +4929,8 @@ html {
 /* Acabado deportivo para el modo predeterminado */
 .app-container.mode-sport:not(.theme-light) {
     background-image:
-        radial-gradient(ellipse at 50% 34%, rgba(255, 42, 42, 0.11), transparent 44%),
-        linear-gradient(145deg, #080a0d 0%, #030405 58%, #100707 100%);
+        radial-gradient(ellipse at 50% 34%, rgba(255, 42, 42, 0.025), transparent 44%),
+        linear-gradient(145deg, #080a0d 0%, #030405 58%, #080708 100%);
 }
 
 .app-container.mode-sport:not(.theme-light) .gauge-stage::before {
@@ -5047,6 +5051,14 @@ body.orientation-simulated .app-container {
 body.orientation-simulated .app-container.force-landscape .controls-panel {
     height: 100%;
     max-height: 100%;
+}
+
+body.orientation-simulated .controls-panel > :not(.map-card) {
+    touch-action: none;
+}
+
+body.orientation-simulated .controls-panel > * {
+    flex-shrink: 0;
 }
 
 body.orientation-simulated .app-container.force-landscape .mini-map {

@@ -1,5 +1,5 @@
-const APP_CACHE = 'velocimetro-app-v55';
-const RUNTIME_CACHE = 'velocimetro-runtime-v55';
+const APP_CACHE = 'velocimetro-app-v57';
+const RUNTIME_CACHE = 'velocimetro-runtime-v57';
 const MAP_TILE_CACHE = 'velocimetro-map-tiles-v1';
 const MAX_CACHED_MAP_TILES = 1200;
 const ASSETS = [

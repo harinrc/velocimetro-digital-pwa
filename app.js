@@ -3114,6 +3114,39 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    if (controlsPanel) {
+        let panelScrollPointerId = null;
+        let panelScrollStartY = 0;
+        let panelScrollStartTop = 0;
+
+        controlsPanel.addEventListener("pointerdown", (event) => {
+            if (!document.body.classList.contains("orientation-simulated")) return;
+
+            const target = event.target;
+            if (target instanceof Element && target.closest("button, a, input, select, textarea, .map-card")) return;
+
+            panelScrollPointerId = event.pointerId;
+            panelScrollStartY = event.clientY;
+            panelScrollStartTop = controlsPanel.scrollTop;
+            try { controlsPanel.setPointerCapture(event.pointerId); } catch (_) { /* no-op */ }
+            event.preventDefault();
+        });
+
+        controlsPanel.addEventListener("pointermove", (event) => {
+            if (panelScrollPointerId !== event.pointerId) return;
+            controlsPanel.scrollTop = panelScrollStartTop - (event.clientY - panelScrollStartY);
+            event.preventDefault();
+        });
+
+        const stopPanelScroll = (event) => {
+            if (panelScrollPointerId !== event.pointerId) return;
+            panelScrollPointerId = null;
+        };
+
+        controlsPanel.addEventListener("pointerup", stopPanelScroll);
+        controlsPanel.addEventListener("pointercancel", stopPanelScroll);
+    }
+
     if (themeBtn) {
         themeBtn.addEventListener("click", () => {
             applyThemePreference(cycleThemePreference(), true);
@@ -3406,6 +3439,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     applyOrientationMode();
+    if (orientationMode === "landscape") {
+        panelCollapsed = false;
+    }
 
     applyPanelState(isCompactPanelModeNow() ? panelCollapsed : false, false);
     syncPanelMode();
