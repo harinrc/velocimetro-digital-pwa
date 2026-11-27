@@ -40,6 +40,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const floatingBtn = document.getElementById("floating-btn");
     const themeBtn = document.getElementById("theme-btn");
     const orientationBtn = document.getElementById("orientation-btn");
+    const resetLayoutBtn = document.getElementById("reset-layout-btn");
     const reloadBtn = document.getElementById("reload-btn");
     const installBtn = document.getElementById("install-btn");
     const gpsStatus = document.getElementById("gps-status");
@@ -471,6 +472,17 @@ document.addEventListener("DOMContentLoaded", () => {
         if (demoTimer) {
             clearInterval(demoTimer);
             demoTimer = null;
+        }
+
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            sequenceMode = "none";
+            previousSpeed = 0;
+            appContainer.classList.remove("app-booting", "sequence-synced");
+            if (speedText) {
+                speedText.classList.remove("boot-digital", "boot-count-tick", "triple-digits");
+            }
+            updateInterface(0);
+            return;
         }
 
         appContainer.classList.remove("app-demoing");
@@ -1321,6 +1333,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
         gaugeAdjustLayoutMode = nextMode;
         restoreGaugeAdjustment();
+    }
+
+    function resetLayout() {
+        localStorage.removeItem(GAUGE_ADJUST_KEY_PORTRAIT);
+        localStorage.removeItem(GAUGE_ADJUST_KEY_LANDSCAPE);
+        localStorage.removeItem(LANDSCAPE_SPLIT_KEY);
+
+        gaugeUserScale = 1;
+        gaugeUserOffsetY = 0;
+        applyGaugeAdjustmentStyles();
+        appContainer.style.removeProperty("--landscape-left-width");
+
+        syncLandscapeSplitMode();
+        requestAnimationFrame(() => {
+            positionLandscapeSplitter();
+            positionGaugeAdjustHandle();
+        });
     }
 
     function applyPanelState(collapsed, persist = true) {
@@ -2749,6 +2778,10 @@ document.addEventListener("DOMContentLoaded", () => {
             // Fallback útil cuando no existe beforeinstallprompt (ej. iOS)
             alert("Para instalar, abre el menú del navegador y elige 'Agregar a pantalla de inicio'.");
         });
+    }
+
+    if (resetLayoutBtn) {
+        resetLayoutBtn.addEventListener("click", resetLayout);
     }
 
     if (floatingBtn) {
