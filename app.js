@@ -145,6 +145,8 @@ document.addEventListener("DOMContentLoaded", () => {
     let lastMapCenterAt = 0;
     let followMap = true;
     const isCompactPanelModeNow = () => {
+        if (simulatedLandscape) return false;
+
         const isTouchDevice = window.matchMedia("(pointer: coarse) and (hover: none)").matches;
         const isPhonePortraitLike = window.matchMedia("(max-width: 600px)").matches;
         const isPhoneLandscapeLike = window.matchMedia("(orientation: landscape) and (max-height: 500px)").matches;
@@ -173,6 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let gaugeUserScale = 1;
     let gaugeUserOffsetY = 0;
     const THEME_PREF_KEY = "speedometer_theme_preference";
+    const ORIENTATION_MODE_KEY = "speedometer_orientation_mode";
     const LANDSCAPE_SPLIT_KEY = "speedometer_landscape_split_ratio";
     const GAUGE_ADJUST_KEY_PORTRAIT = "speedometer_gauge_adjust_portrait";
     const GAUGE_ADJUST_KEY_LANDSCAPE = "speedometer_gauge_adjust_landscape";
@@ -181,6 +184,10 @@ document.addEventListener("DOMContentLoaded", () => {
         : null;
     let activeTheme = "dark";
     let themePreference = localStorage.getItem(THEME_PREF_KEY) || "auto";
+    let orientationMode = localStorage.getItem(ORIENTATION_MODE_KEY) || "auto";
+    if (!["auto", "portrait", "landscape"].includes(orientationMode)) {
+        orientationMode = "auto";
+    }
     let lastSystemWarningState = false;
 
     let musicTracks = [];
@@ -209,11 +216,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (maxSpeed < minAllowedMax || maxSpeed > maxAllowedMax) {
         maxSpeed = defaultMaxSpeed;
-    }
-
-    if (orientationBtn) {
-        orientationBtn.hidden = true;
-        orientationBtn.setAttribute("aria-hidden", "true");
     }
 
     // Mantener en sincronía CSS (arco/aguja/animaciones) y JS (cálculo de ángulos).
@@ -638,14 +640,44 @@ document.addEventListener("DOMContentLoaded", () => {
         }, tickMs);
     }
 
-    function applySimulatedLandscape(enabled) {
-        simulatedLandscape = false;
-        appContainer.classList.remove("force-landscape");
-        syncPanelMode();
-        if (musicPlayer && !musicPlayer.hidden) {
-            resetMusicPlayerPosition();
-            keepMusicPlayerInBounds();
+    function getPhysicalOrientationMode() {
+        return window.matchMedia("(orientation: landscape)").matches ? "landscape" : "portrait";
+    }
+
+    function getActiveOrientationMode() {
+        return orientationMode === "auto" ? getPhysicalOrientationMode() : orientationMode;
+    }
+
+    function updateOrientationButtonState() {
+        if (!orientationBtn) return;
+
+        const nextOrientation = getActiveOrientationMode() === "landscape" ? "portrait" : "landscape";
+        const label = nextOrientation === "landscape" ? "Horizontal" : "Vertical";
+        const accessibleLabel = `Cambiar a orientación ${nextOrientation === "landscape" ? "horizontal" : "vertical"}`;
+        orientationBtn.hidden = false;
+        orientationBtn.textContent = label;
+        orientationBtn.setAttribute("aria-label", accessibleLabel);
+        orientationBtn.setAttribute("aria-pressed", String(orientationMode !== "auto"));
+        orientationBtn.title = accessibleLabel;
+        orientationBtn.classList.toggle("active", orientationMode !== "auto");
+    }
+
+    function applyOrientationMode() {
+        const actualOrientation = getPhysicalOrientationMode();
+        const desiredOrientation = getActiveOrientationMode();
+        const needsSimulation = orientationMode !== "auto" && desiredOrientation !== actualOrientation;
+        const wasSimulatedLandscape = simulatedLandscape;
+
+        simulatedLandscape = needsSimulation && desiredOrientation === "landscape";
+        appContainer.classList.toggle("force-landscape", simulatedLandscape);
+        appContainer.classList.toggle("force-portrait", needsSimulation && desiredOrientation === "portrait");
+        document.body.classList.toggle("orientation-simulated", needsSimulation);
+
+        if (simulatedLandscape && !wasSimulatedLandscape) {
+            panelCollapsed = false;
         }
+
+        updateOrientationButtonState();
     }
 
     function getTimeBasedTheme() {
@@ -1146,12 +1178,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function isLandscapeSplitModeNow() {
-        if (!window.matchMedia("(orientation: landscape)").matches) return false;
+        if (getActiveOrientationMode() !== "landscape") return false;
         return window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(any-pointer: coarse)").matches;
     }
 
     function getGaugeAdjustLayoutMode() {
-        return window.matchMedia("(orientation: landscape)").matches ? "landscape" : "portrait";
+        return getActiveOrientationMode();
     }
 
     function getGaugeAdjustStorageKey() {
@@ -1419,7 +1451,37 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function toggleOrientationMode() {
-        applySimulatedLandscape(false);
+        const nextOrientation = getActiveOrientationMode() === "landscape" ? "portrait" : "landscape";
+        orientationMode = nextOrientation;
+        localStorage.setItem(ORIENTATION_MODE_KEY, orientationMode);
+
+        const orientationApi = window.screen && window.screen.orientation;
+        if (orientationApi && typeof orientationApi.lock === "function") {
+            try {
+                await orientationApi.lock(nextOrientation);
+            } catch (error) {
+                console.warn("No se pudo bloquear la orientación; se usará la vista girada.", error);
+            }
+        }
+
+        applyOrientationMode();
+        if (nextOrientation === "landscape") {
+            panelCollapsed = false;
+            applyPanelState(false, true);
+        } else {
+            panelCollapsed = true;
+            syncPanelMode();
+        }
+        syncLandscapeSplitMode();
+        syncGaugeAdjustmentMode(true);
+        requestAnimationFrame(() => {
+            positionLandscapeSplitter();
+            positionGaugeAdjustHandle();
+        });
+        if (musicPlayer && !musicPlayer.hidden) {
+            resetMusicPlayerPosition();
+            keepMusicPlayerInBounds();
+        }
     }
 
     function updateFloatingHud(currentSpeed, isOverLimit) {
@@ -3232,6 +3294,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     window.addEventListener("resize", () => {
+        applyOrientationMode();
         syncPanelMode();
         syncLandscapeSplitMode();
         syncGaugeAdjustmentMode();
@@ -3246,6 +3309,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     window.addEventListener("orientationchange", () => {
+        applyOrientationMode();
         syncPanelMode();
         syncLandscapeSplitMode();
         syncGaugeAdjustmentMode(true);
@@ -3341,7 +3405,7 @@ document.addEventListener("DOMContentLoaded", () => {
         panelCollapsed = true;
     }
 
-    applySimulatedLandscape(false);
+    applyOrientationMode();
 
     applyPanelState(isCompactPanelModeNow() ? panelCollapsed : false, false);
     syncPanelMode();
